@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Học Từ Vựng Tiếng Trung - Anki SRS & Cloud Sync</title>
+  <!-- Font Kaiti dự phòng -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" />
+  <!-- Thư viện đọc/ghi Excel SheetJS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Thư viện vẽ thứ tự nét chữ Hán Hanzi Writer -->
+  <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+  <!-- Thư viện Supabase để đồng bộ Cloud -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #c0392b;
+      --primary-dark: #96281b;
+      --primary-light: #fdf2f0;
+      --secondary: #2c3e50;
+      --accent: #d97706;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --info: #2563eb;
+      --info-bg: #dbeafe;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      --radius: 12px;
+      --kaiti-font: "KaiTi", "楷体", "STKaiti", "Kaiti SC", "BiauKai", "DFKai-SB", "LXGW WenKai", serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .hanzi-font {
+      font-family: var(--kaiti-font) !important;
+      font-weight: 400;
+      letter-spacing: 0.03em;
+    }
+
+    header {
+      background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+      color: #fff;
+      padding: 12px 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+    .brand span.logo-badge {
+      background: #fff;
+      color: #b91c1c;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 1.5rem;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: all 0.2s;
+    }
+    .nav-btn:hover { background: rgba(255, 255, 255, 0.25); }
+    .nav-btn.active {
+      background: #fff;
+      color: #991b1b;
+      border-color: #fff;
+    }
+    .cloud-btn {
+      background: rgba(255, 255, 255, 0.95);
+      color: #1f2937;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cloud-btn.synced { background: #dcfce7; color: #14532d; }
+
+    main {
+      max-width: 1140px;
+      margin: 22px auto;
+      padding: 0 16px 60px;
+    }
+    .tab-section { display: none; }
+    .tab-section.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    h2 { margin-top: 0; font-size: 1.32rem; color: var(--secondary); }
+    h3 { margin-top: 0; font-size: 1.08rem; color: var(--secondary); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .stat-num { font-size: 2rem; font-weight: 800; line-height: 1.1; margin-bottom: 4px; }
+    .stat-label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.94rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-decoration: none;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-secondary { background: #e5e7eb; color: var(--text); }
+    .btn-secondary:hover:not(:disabled) { background: #d1d5db; }
+    .btn-info { background: var(--info); color: #fff; }
+    .btn-info:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f9fafb; }
+    .btn-sm { padding: 6px 11px; font-size: 0.82rem; border-radius: 6px; }
+
+    /* Flashcard Study */
+    .flashcard-wrap { max-width: 720px; margin: 0 auto; }
+    .study-card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      border: 1px solid var(--border);
+      padding: 28px 24px;
+      text-align: center;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .study-meta-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-new { background: var(--info-bg); color: var(--info); }
+    .badge-learning { background: #fef3c7; color: #b45309; }
+    .badge-review { background: var(--success-bg); color: var(--success); }
+    .badge-pos { background: #f3e8ff; color: #7e22ce; }
+
+    .flash-hanzi { font-size: 4.5rem; color: #111827; margin: 4px 0 6px; line-height: 1.15; }
+    .flash-pinyin { font-size: 1.4rem; color: var(--primary); font-weight: 600; margin-bottom: 6px; }
+    .flash-meaning { font-size: 1.35rem; font-weight: 700; color: #1f2937; margin: 8px 0 14px; }
+
+    .stroke-section {
+      background: #fafafa;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 12px auto;
+      width: 100%;
+    }
+    .stroke-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .stroke-grid-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .tianzige-box {
+      width: 96px;
+      height: 96px;
+      background-color: #fff;
+      border: 2px solid #d1d5db;
+      border-radius: 8px;
+      position: relative;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-image:
+        linear-gradient(to right, transparent 49.5%, #f1d5d5 49.5%, #f1d5d5 50.5%, transparent 50.5%),
+        linear-gradient(to bottom, transparent 49.5%, #f1d5d5 49.5%, #f1d5d5 50.5%, transparent 50.5%);
+      transition: border-color 0.15s;
+    }
+    .tianzige-box:hover { border-color: var(--primary); }
+    .tianzige-box.active-writing {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.12);
+    }
+
+    .example-box {
+      background: #f9fafb;
+      border-left: 4px solid var(--primary);
+      padding: 14px 16px;
+      border-radius: 8px;
+      text-align: left;
+      margin-top: 12px;
+    }
+    .example-zh { font-size: 1.38rem; color: #111827; margin-bottom: 4px; line-height: 1.45; }
+    .example-vi { font-size: 0.96rem; color: #4b5563; }
+
+    .anki-buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .anki-btn {
+      padding: 12px 8px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      color: #fff;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .anki-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .anki-btn small { font-weight: 500; font-size: 0.78rem; opacity: 0.92; }
+    .anki-again { background: #dc2626; }
+    .anki-hard { background: #d97706; }
+    .anki-good { background: #16a34a; }
+    .anki-easy { background: #2563eb; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+    label { font-weight: 600; font-size: 0.88rem; color: #374151; }
+    input[type="text"], input[type="email"], input[type="password"], input[type="search"], select, textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.96rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    input.hanzi-font { font-size: 1.2rem; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.12);
+    }
+
+    .table-responsive { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: #f9fafb; font-weight: 700; color: #374151; white-space: nowrap; }
+    tr:hover td { background: #fafafa; }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 18px;
+    }
+    @media (max-width: 640px) {
+      .quiz-options { grid-template-columns: 1fr; }
+      .anki-buttons { grid-template-columns: repeat(2, 1fr); }
+    }
+    .quiz-opt-btn {
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-size: 1.02rem;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .quiz-opt-btn:hover:not(:disabled) { border-color: var(--info); background: #f8fafc; }
+    .quiz-opt-btn.correct { border-color: var(--success); background: var(--success-bg); color: #14532d; font-weight: 700; }
+    .quiz-opt-btn.wrong { border-color: var(--danger); background: var(--danger-bg); color: #7f1d1d; }
+    .opt-letter {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #f3f4f6;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .match-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
+    .match-col { display: flex; flex-direction: column; gap: 10px; }
+    .match-item {
+      padding: 12px 14px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .match-item:hover:not(.matched) { border-color: var(--info); }
+    .match-item.selected { border-color: var(--info); background: var(--info-bg); }
+    .match-item.matched { border-color: var(--success); background: var(--success-bg); color: #14532d; cursor: default; opacity: 0.85; }
+    .match-item.error-shake { border-color: var(--danger); background: var(--danger-bg); animation: shake 0.35s; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--muted); }
+
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1f2937;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      z-index: 2000;
+      display: none;
+      font-weight: 500;
+      max-width: 380px;
+    }
+
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--primary); background: var(--primary-light); }
+
+    .audio-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .audio-pill:hover { background: #fde68a; }
+
+    .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .flex-gap { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="logo-badge hanzi-font">中</span>
+      <span>Học Tiếng Trung Anki</span>
+    </div>
+    <nav>
+      <button class="nav-btn active" data-tab="study">Ôn tập (Anki)</button>
+      <button class="nav-btn" data-tab="quiz">Kiểm tra (3 dạng đề)</button>
+      <button class="nav-btn" data-tab="add">Thêm từ & Excel</button>
+      <button class="nav-btn" data-tab="manage">Kho từ & Sửa</button>
+      <button class="cloud-btn" id="cloud-status-btn" onclick="openCloudModal()">☁️ Đồng bộ Cloud</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- TAB 1: ÔN TẬP ANKI -->
+  <section id="tab-study" class="tab-section active">
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-num" id="stat-due" style="color: var(--primary);">0</div>
+        <div class="stat-label">Cần ôn ngay</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-new" style="color: var(--info);">0</div>
+        <div class="stat-label">Thẻ mới chưa học</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-mastered" style="color: var(--success);">0</div>
+        <div class="stat-label">Đã ghi nhớ tốt (≥7 ngày)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-total" style="color: var(--secondary);">0</div>
+        <div class="stat-label">Tổng số thẻ</div>
+      </div>
+    </div>
+
+    <div class="card flex-between">
+      <div>
+        <h2 style="margin-bottom: 4px;">Phiên ôn tập ghi nhớ ngắt quãng (SM-2)</h2>
+        <div class="muted">
+          Hiển thị cách viết chữ Hán tự động (Kaiti) ở cả 2 mặt thẻ. Phím tắt: <b>Space</b> (lật thẻ), <b>1-4</b> (chấm điểm).
+        </div>
+      </div>
+      <div class="flex-gap">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:500;">
+          <input type="checkbox" id="auto-loop-stroke" checked /> Lặp tự động nét viết
+        </label>
+        <button class="btn btn-primary" onclick="startStudySession(false)">Bắt đầu ôn tập</button>
+        <button class="btn btn-outline" onclick="startStudySession(true)">Ôn tự do tất cả</button>
+      </div>
+    </div>
+
+    <div id="study-area" class="flashcard-wrap"></div>
+  </section>
+
+  <!-- TAB 2: KIỂM TRA 3 DẠNG ĐỀ -->
+  <section id="tab-quiz" class="tab-section">
+    <div class="card">
+      <h2>Kiểm tra & Luyện phản xạ (3 dạng đề)</h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Dạng bài kiểm tra</label>
+          <select id="quiz-type">
+            <option value="mixed">Hỗn hợp (Cả 3 dạng đề)</option>
+            <option value="mc">1. Nhiều lựa chọn (A, B, C, D)</option>
+            <option value="tf">2. Đúng – Sai (True / False)</option>
+            <option value="match">3. Ghép đôi (Nối 2 cột)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nguồn từ vựng</label>
+          <select id="quiz-scope">
+            <option value="all">Toàn bộ kho từ vựng</option>
+            <option value="due">Thẻ đến hạn & thẻ mới hôm nay</option>
+            <option value="recent">20 từ thêm gần nhất</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Số lượng câu / lượt</label>
+          <select id="quiz-count">
+            <option value="5">5 câu / lượt</option>
+            <option value="10" selected>10 câu / lượt</option>
+            <option value="15">15 câu / lượt</option>
+            <option value="20">20 câu / lượt</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="startQuiz()">Bắt đầu làm bài kiểm tra</button>
+    </div>
+
+    <div id="quiz-area"></div>
+  </section>
+
+  <!-- TAB 3: THÊM TỪ & NHẬP EXCEL -->
+  <section id="tab-add" class="tab-section">
+    <div class="card">
+      <div class="flex-between" style="margin-bottom: 12px;">
+        <div>
+          <h2 style="margin-bottom: 4px;">Nhập từ vựng hàng loạt từ Excel</h2>
+          <div class="muted">Thêm từ mới mỗi ngày cực nhanh từ file <b>.xlsx, .xls, .csv</b></div>
+        </div>
+        <button class="btn btn-success" onclick="downloadExcelTemplate()">⬇ Tải file Excel mẫu (.xlsx)</button>
+      </div>
+
+      <div id="excel-dropzone" class="dropzone" onclick="document.getElementById('excel-input').click()">
+        <div style="font-size: 2rem; margin-bottom: 6px;">📊</div>
+        <b>Kéo thả file Excel vào đây hoặc bấm để chọn file</b>
+        <div class="muted" style="margin-top: 4px;">
+          Các cột hỗ trợ: <code>Chữ Hán</code>, <code>Pinyin</code>, <code>Từ loại</code>, <code>Nghĩa tiếng Việt</code>, <code>Ví dụ tiếng Trung</code>, <code>Nghĩa ví dụ</code>
+        </div>
+        <input type="file" id="excel-input" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelFile(event)" />
+      </div>
+
+      <div id="excel-preview-area" style="margin-top: 16px; display: none;">
+        <div class="flex-between" style="margin-bottom: 10px;">
+          <h3 id="excel-preview-title" style="margin:0;">Xem trước dữ liệu</h3>
+          <div class="flex-gap">
+            <label style="font-weight:500;display:flex;align-items:center;gap:6px;">
+              <input type="checkbox" id="skip-duplicate-check" checked /> Bỏ qua chữ Hán đã tồn tại
+            </label>
+            <button class="btn btn-primary" onclick="confirmExcelImport()">Xác nhận nhập vào kho</button>
+            <button class="btn btn-secondary" onclick="cancelExcelImport()">Hủy</button>
+          </div>
+        </div>
+        <div class="table-responsive" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Chữ Hán</th>
+                <th>Pinyin</th>
+                <th>Từ loại</th>
+                <th>Nghĩa tiếng Việt</th>
+                <th>Ví dụ tiếng Trung</th>
+                <th>Nghĩa ví dụ</th>
+              </tr>
+            </thead>
+            <tbody id="excel-preview-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Thêm từng thẻ từ vựng thủ công</h2>
+      <form id="add-card-form" onsubmit="handleManualAdd(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Chữ Hán *</label>
+            <input type="text" id="add-hanzi" class="hanzi-font" required placeholder="VD: 苹果" />
+          </div>
+          <div class="form-group">
+            <label>Pinyin *</label>
+            <input type="text" id="add-pinyin" required placeholder="VD: píngguǒ" />
+          </div>
+          <div class="form-group">
+            <label>Từ loại (chọn sẵn)</label>
+            <select id="add-pos-select" onchange="toggleCustomPos('add')">
+              <option value="">-- Chọn từ loại --</option>
+              <option value="Danh từ">Danh từ</option>
+              <option value="Động từ">Động từ</option>
+              <option value="Tính từ">Tính từ</option>
+              <option value="Phó từ">Phó từ</option>
+              <option value="Đại từ">Đại từ</option>
+              <option value="Lượng từ">Lượng từ</option>
+              <option value="Số từ">Số từ</option>
+              <option value="Giới từ">Giới từ</option>
+              <option value="Liên từ">Liên từ</option>
+              <option value="Trợ từ">Trợ từ</option>
+              <option value="Thán từ">Thán từ</option>
+              <option value="Danh từ / Động từ">Danh từ / Động từ</option>
+              <option value="Thành ngữ / Cụm từ">Thành ngữ / Cụm từ</option>
+              <option value="__custom__">Khác (tự nhập)...</option>
+            </select>
+            <input type="text" id="add-pos-custom" placeholder="Nhập từ loại khác..." style="display:none;margin-top:6px;" />
+          </div>
+          <div class="form-group">
+            <label>Nghĩa tiếng Việt *</label>
+            <input type="text" id="add-meaning" required placeholder="VD: Quả táo" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Ví dụ tiếng Trung</label>
+            <input type="text" id="add-ex-zh" class="hanzi-font" placeholder="VD: 我每天吃一个苹果。" />
+          </div>
+          <div class="form-group">
+            <label>Nghĩa tiếng Việt của ví dụ</label>
+            <input type="text" id="add-ex-vi" placeholder="VD: Mỗi ngày tôi ăn một quả táo." />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Âm thanh của ví dụ (File .mp3 bạn tự thêm)</label>
+          <input type="file" id="add-ex-mp3" accept="audio/mpeg,audio/mp3,audio/*" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">+ Lưu thẻ từ vựng</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- TAB 4: QUẢN LÝ & SỬA THẺ -->
+  <section id="tab-manage" class="tab-section">
+    <div class="card">
+      <div class="flex-between" style="margin-bottom: 14px;">
+        <h2 style="margin:0;">Kho thẻ từ vựng & Chỉnh sửa</h2>
+        <div class="flex-gap">
+          <button class="btn btn-outline btn-sm" onclick="exportBackupJSON()">💾 Sao lưu JSON</button>
+          <button class="btn btn-outline btn-sm" onclick="document.getElementById('restore-json-input').click()">📂 Khôi phục JSON</button>
+          <input type="file" id="restore-json-input" accept=".json" style="display:none;" onchange="importBackupJSON(event)" />
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-bottom: 12px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <input type="search" id="search-input" placeholder="Tìm theo chữ Hán, Pinyin hoặc nghĩa tiếng Việt..." oninput="renderManageTable()" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <select id="filter-status" onchange="renderManageTable()">
+            <option value="all">Tất cả trạng thái Anki</option>
+            <option value="new">Thẻ mới</option>
+            <option value="learning">Đang học</option>
+            <option value="review">Đang ôn tập</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Chữ Hán</th>
+              <th>Pinyin & Từ loại</th>
+              <th>Nghĩa tiếng Việt</th>
+              <th>Ví dụ & MP3</th>
+              <th>Trạng thái Anki</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="manage-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- MODAL SỬA THẺ -->
+<div id="edit-modal-backdrop" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin:0;">Sửa nội dung thẻ</h3>
+      <button class="close-btn" onclick="closeEditModal()">&times;</button>
+    </div>
+    <form id="edit-card-form" onsubmit="saveEditedCard(event)">
+      <input type="hidden" id="edit-id" />
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Chữ Hán *</label>
+          <input type="text" id="edit-hanzi" class="hanzi-font" required />
+        </div>
+        <div class="form-group">
+          <label>Pinyin *</label>
+          <input type="text" id="edit-pinyin" required />
+        </div>
+        <div class="form-group">
+          <label>Từ loại</label>
+          <select id="edit-pos-select" onchange="toggleCustomPos('edit')">
+            <option value="">-- Chọn từ loại --</option>
+            <option value="Danh từ">Danh từ</option>
+            <option value="Động từ">Động từ</option>
+            <option value="Tính từ">Tính từ</option>
+            <option value="Phó từ">Phó từ</option>
+            <option value="Đại từ">Đại từ</option>
+            <option value="Lượng từ">Lượng từ</option>
+            <option value="Số từ">Số từ</option>
+            <option value="Giới từ">Giới từ</option>
+            <option value="Liên từ">Liên từ</option>
+            <option value="Trợ từ">Trợ từ</option>
+            <option value="Thán từ">Thán từ</option>
+            <option value="Danh từ / Động từ">Danh từ / Động từ</option>
+            <option value="Thành ngữ / Cụm từ">Thành ngữ / Cụm từ</option>
+            <option value="__custom__">Khác (tự nhập)...</option>
+          </select>
+          <input type="text" id="edit-pos-custom" placeholder="Nhập từ loại khác..." style="display:none;margin-top:6px;" />
+        </div>
+        <div class="form-group">
+          <label>Nghĩa tiếng Việt *</label>
+          <input type="text" id="edit-meaning" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Ví dụ tiếng Trung</label>
+        <input type="text" id="edit-ex-zh" class="hanzi-font" />
+      </div>
+      <div class="form-group">
+        <label>Nghĩa tiếng Việt của ví dụ</label>
+        <input type="text" id="edit-ex-vi" />
+      </div>
+      <div class="form-group">
+        <label>Âm thanh ví dụ (.mp3)</label>
+        <div id="edit-current-audio" class="muted" style="margin-bottom:6px;"></div>
+        <input type="file" id="edit-ex-mp3" accept="audio/mpeg,audio/mp3,audio/*" />
+        <label style="font-weight:500;margin-top:6px;display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="edit-remove-mp3" /> Xóa file MP3 hiện có
+        </label>
+      </div>
+      <div class="form-group">
+        <label style="font-weight:500;display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="edit-reset-srs" /> Đặt lại tiến trình học Anki của thẻ này về "Thẻ mới"
+        </label>
+      </div>
+      <div class="flex-between" style="margin-top:16px;">
+        <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Hủy</button>
+        <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL ĐỒNG BỘ CLOUD (SUPABASE) -->
+<div id="cloud-modal-backdrop" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin:0;">☁️ Đồng bộ tự động giữa mọi trình duyệt & thiết bị</h3>
+      <button class="close-btn" onclick="closeCloudModal()">&times;</button>
+    </div>
+
+    <div id="cloud-config-box" style="background:#f8fafc;border:1px solid var(--border);padding:14px;border-radius:10px;margin-bottom:16px;">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <b>1. Kết nối Supabase Project</b>
+        <span id="cloud-conn-badge" class="badge badge-learning">Chưa cấu hình</span>
+      </div>
+      <div class="form-group">
+        <label>Supabase Project URL</label>
+        <input type="text" id="sb-url-input" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Supabase Anon Public Key</label>
+        <input type="text" id="sb-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+      </div>
+      <button type="button" class="btn btn-sm btn-info" onclick="saveSupabaseConfig()">Lưu kết nối</button>
+    </div>
+
+    <div id="cloud-auth-box">
+      <div id="cloud-logged-out-view">
+        <b>2. Đăng nhập / Đăng ký tài khoản đồng bộ</b>
+        <p class="muted" style="margin:4px 0 12px;">Dùng cùng 1 Email & Mật khẩu trên Safari, Brave, Chrome hay iPhone để tự động đồng bộ.</p>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="auth-email" placeholder="tenban@gmail.com" />
+          </div>
+          <div class="form-group">
+            <label>Mật khẩu (tối thiểu 6 ký tự)</label>
+            <input type="password" id="auth-password" placeholder="••••••" />
+          </div>
+        </div>
+        <div class="flex-gap">
+          <button type="button" class="btn btn-primary" onclick="cloudSignIn()">Đăng nhập</button>
+          <button type="button" class="btn btn-outline" onclick="cloudSignUp()">Tạo tài khoản mới</button>
+        </div>
+      </div>
+
+      <div id="cloud-logged-in-view" style="display:none;">
+        <div style="background:var(--success-bg);padding:14px;border-radius:10px;margin-bottom:14px;">
+          <b>✅ Đang đồng bộ tự động với tài khoản:</b> <span id="cloud-user-email"></span>
+        </div>
+        <div class="flex-gap">
+          <button type="button" class="btn btn-primary" onclick="manualSyncNow()">🔄 Tải lại từ Cloud ngay</button>
+          <button type="button" class="btn btn-success" onclick="pushAllLocalToCloud()">⬆ Đẩy dữ liệu máy hiện tại lên Cloud</button>
+          <button type="button" class="btn btn-danger" onclick="cloudSignOut()">Đăng xuất</button>
+        </div>
+        <p class="muted" style="margin-top:10px;">
+          Mọi thao tác thêm từ, nhập Excel, sửa thẻ, gắn MP3 và chấm điểm Anki đều tự động đồng bộ ngay lập tức.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   0. CẤU HÌNH SUPABASE MẶC ĐỊNH (DÁN KEY CỦA BẠN VÀO ĐÂY TRƯỚC KHI ĐƯA LÊN MẠNG)
+   ========================================================= */
+const DEFAULT_SUPABASE_URL = 'https://pwlwocylbkfwwqhqgegj.supabase.co/rest/v1/';      
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_zt3WIH2ZweGY3rZH1-24GA_o03cF5eV'; 
+
+/* =========================================================
+   1. INDEXEDDB CACHE CỤC BỘ + SUPABASE CLIENT
+   ========================================================= */
+const DB_NAME = 'ChineseAnkiDB_v2';
+const STORE_NAME = 'cards';
+let db = null;
+let allCards = [];
+let currentAudioPlayer = null;
+
+let supabaseClient = null;
+let currentUser = null;
+let lastSyncTime = 0;
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const database = e.target.result;
+      if (!database.objectStoreNames.contains(STORE_NAME)) {
+        database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbGetAllCards() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const req = tx.objectStore(STORE_NAME).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbPutCard(card) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const req = tx.objectStore(STORE_NAME).put(card);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbReplaceAllLocal(cards) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.clear();
+    for (const c of cards) store.put(c);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function dbDeleteCard(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const req = tx.objectStore(STORE_NAME).delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function generateId() {
+  return 'card_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+}
+
+function createCardObject({ hanzi, pinyin, pos, meaning, exampleZh, exampleVi, exampleAudio, audioPath, audioName }) {
+  return {
+    id: generateId(),
+    hanzi: (hanzi || '').trim(),
+    pinyin: (pinyin || '').trim(),
+    pos: (pos || '').trim(),
+    meaning: (meaning || '').trim(),
+    exampleZh: (exampleZh || '').trim(),
+    exampleVi: (exampleVi || '').trim(),
+    exampleAudio: exampleAudio || null, // Blob local khi chưa lên cloud
+    audioPath: audioPath || null,       // Đường dẫn file MP3 trên Supabase Storage
+    audioName: audioName || null,
+    createdAt: Date.now(),
+    status: 'new',
+    stepIndex: 0,
+    interval: 0,
+    ease: 2.5,
+    reps: 0,
+    lapses: 0,
+    due: Date.now()
+  };
+}
+
+async function fileToAudioPayload(file) {
+  if (!file) return null;
+  const buffer = await file.arrayBuffer();
+  return { name: file.name, type: file.type || 'audio/mpeg', data: buffer };
+}
+
+/* =========================================================
+   2. ĐỒNG BỘ SUPABASE CLOUD (TỰ ĐỘNG MỌI TRÌNH DUYỆT)
+   ========================================================= */
+function getSavedSupabaseConfig() {
+  const url = localStorage.getItem('sb_url') || DEFAULT_SUPABASE_URL;
+  const key = localStorage.getItem('sb_key') || DEFAULT_SUPABASE_ANON_KEY;
+  return { url: url.trim(), key: key.trim() };
+}
+
+async function initSupabase() {
+  const { url, key } = getSavedSupabaseConfig();
+  document.getElementById('sb-url-input').value = url;
+  document.getElementById('sb-key-input').value = key;
+
+  if (!url || !key || typeof window.supabase === 'undefined') {
+    supabaseClient = null;
+    currentUser = null;
+    updateCloudUI();
+    return;
+  }
+
+  try {
+    supabaseClient = window.supabase.createClient(url, key);
+    const { data } = await supabaseClient.auth.getSession();
+    currentUser = data?.session?.user || null;
+
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      currentUser = session?.user || null;
+      updateCloudUI();
+    });
+
+    updateCloudUI();
+    if (currentUser) {
+      await syncFromCloud(true);
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('Không kết nối được Supabase. Hãy kiểm tra lại URL & Key.');
+  }
+}
+
+function saveSupabaseConfig() {
+  const url = document.getElementById('sb-url-input').value.trim();
+  const key = document.getElementById('sb-key-input').value.trim();
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  initSupabase();
+  showToast('Đã lưu cấu hình kết nối Supabase!');
+}
+
+function updateCloudUI() {
+  const btn = document.getElementById('cloud-status-btn');
+  const badge = document.getElementById('cloud-conn-badge');
+  const loggedOutView = document.getElementById('cloud-logged-out-view');
+  const loggedInView = document.getElementById('cloud-logged-in-view');
+
+  if (!supabaseClient) {
+    btn.className = 'cloud-btn';
+    btn.textContent = '☁️ Kết nối Cloud';
+    badge.className = 'badge badge-learning';
+    badge.textContent = 'Chưa cấu hình';
+    loggedOutView.style.display = 'block';
+    loggedInView.style.display = 'none';
+    return;
+  }
+
+  badge.className = 'badge badge-review';
+  badge.textContent = 'Đã kết nối';
+
+  if (currentUser) {
+    btn.className = 'cloud-btn synced';
+    btn.textContent = '☁️ Đã đồng bộ';
+    document.getElementById('cloud-user-email').textContent = currentUser.email;
+    loggedOutView.style.display = 'none';
+    loggedInView.style.display = 'block';
+  } else {
+    btn.className = 'cloud-btn';
+    btn.textContent = '☁️ Đăng nhập đồng bộ';
+    loggedOutView.style.display = 'block';
+    loggedInView.style.display = 'none';
+  }
+}
+
+async function cloudSignIn() {
+  if (!supabaseClient) { showToast('Vui lòng nhập Supabase URL & Key trước!'); return; }
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  if (!email || !password) { showToast('Vui lòng nhập đủ Email và Mật khẩu.'); return; }
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  if (error) { showToast('Lỗi đăng nhập: ' + error.message); return; }
+
+  currentUser = data.user;
+  updateCloudUI();
+  await syncFromCloud(false);
+  closeCloudModal();
+  showToast('Đăng nhập thành công! Đã đồng bộ dữ liệu.');
+}
+
+async function cloudSignUp() {
+  if (!supabaseClient) { showToast('Vui lòng nhập Supabase URL & Key trước!'); return; }
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  if (!email || password.length < 6) { showToast('Email hợp lệ và mật khẩu tối thiểu 6 ký tự.'); return; }
+
+  const { data, error } = await supabaseClient.auth.signUp({ email, password });
+  if (error) { showToast('Lỗi đăng ký: ' + error.message); return; }
+
+  if (data.session) {
+    currentUser = data.user;
+    updateCloudUI();
+    await pushAllLocalToCloud();
+    closeCloudModal();
+    showToast('Tạo tài khoản và đẩy dữ liệu lên Cloud thành công!');
+  } else {
+    showToast('Đã gửi email xác nhận! Hãy kiểm tra hộp thư hoặc tắt Confirm Email trên Supabase.');
+  }
+}
+
+async function cloudSignOut() {
+  if (!supabaseClient) return;
+  await supabaseClient.auth.signOut();
+  currentUser = null;
+  updateCloudUI();
+  showToast('Đã đăng xuất khỏi Cloud.');
+}
+
+function cardToDbRow(card) {
+  return {
+    id: card.id,
+    user_id: currentUser.id,
+    hanzi: card.hanzi,
+    pinyin: card.pinyin,
+    pos: card.pos || '',
+    meaning: card.meaning,
+    example_zh: card.exampleZh || '',
+    example_vi: card.exampleVi || '',
+    audio_path: card.audioPath || null,
+    audio_name: card.audioName || null,
+    created_at: card.createdAt,
+    status: card.status,
+    step_index: card.stepIndex || 0,
+    interval: card.interval || 0,
+    ease: card.ease || 2.5,
+    reps: card.reps || 0,
+    lapses: card.lapses || 0,
+    due: card.due
+  };
+}
+
+function dbRowToCard(row) {
+  return {
+    id: row.id,
+    hanzi: row.hanzi,
+    pinyin: row.pinyin,
+    pos: row.pos || '',
+    meaning: row.meaning,
+    exampleZh: row.example_zh || '',
+    exampleVi: row.example_vi || '',
+    audioPath: row.audio_path || null,
+    audioName: row.audio_name || null,
+    exampleAudio: null,
+    createdAt: Number(row.created_at),
+    status: row.status,
+    stepIndex: row.step_index || 0,
+    interval: row.interval || 0,
+    ease: Number(row.ease || 2.5),
+    reps: row.reps || 0,
+    lapses: row.lapses || 0,
+    due: Number(row.due)
+  };
+}
+
+async function uploadMp3ToCloud(cardId, fileOrPayload) {
+  if (!supabaseClient || !currentUser || !fileOrPayload) return null;
+  const blob = fileOrPayload instanceof File
+    ? fileOrPayload
+    : new Blob([fileOrPayload.data], { type: fileOrPayload.type || 'audio/mpeg' });
+  const fileName = fileOrPayload.name || 'audio.mp3';
+  const ext = fileName.split('.').pop() || 'mp3';
+  const path = `${currentUser.id}/${cardId}_${Date.now()}.${ext}`;
+
+  const { error } = await supabaseClient.storage.from('audio').upload(path, blob, {
+    contentType: fileOrPayload.type || 'audio/mpeg',
+    upsert: true
+  });
+  if (error) {
+    console.error(error);
+    showToast('Lỗi tải MP3 lên Cloud: ' + error.message);
+    return null;
+  }
+  return { audioPath: path, audioName: fileName };
+}
+
+async function deleteMp3FromCloud(audioPath) {
+  if (!supabaseClient || !currentUser || !audioPath) return;
+  await supabaseClient.storage.from('audio').remove([audioPath]);
+}
+
+function getCloudAudioUrl(audioPath) {
+  if (!supabaseClient || !audioPath) return null;
+  const { data } = supabaseClient.storage.from('audio').getPublicUrl(audioPath);
+  return data?.publicUrl || null;
+}
+
+async function syncCardUpsert(card) {
+  await dbPutCard(card);
+  if (!supabaseClient || !currentUser) return;
+  const { error } = await supabaseClient.from('cards').upsert(cardToDbRow(card));
+  if (error) console.error('Cloud upsert error:', error);
+}
+
+async function syncCardDelete(card) {
+  await dbDeleteCard(card.id);
+  if (!supabaseClient || !currentUser) return;
+  if (card.audioPath) await deleteMp3FromCloud(card.audioPath);
+  await supabaseClient.from('cards').delete().eq('id', card.id);
+}
+
+async function syncFromCloud(silent = false) {
+  if (!supabaseClient || !currentUser) return;
+  const { data, error } = await supabaseClient
+    .from('cards')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    if (!silent) showToast('Lỗi tải dữ liệu từ Cloud: ' + error.message);
+    return;
+  }
+
+  lastSyncTime = Date.now();
+  if (data && data.length > 0) {
+    allCards = data.map(dbRowToCard);
+    await dbReplaceAllLocal(allCards);
+    refreshAllViews();
+    if (!silent) showToast(`Đã đồng bộ ${allCards.length} thẻ từ Cloud!`);
+  } else if (allCards.length > 0 && !silent) {
+    showToast('Cloud đang trống. Bạn có thể bấm "Đẩy dữ liệu máy hiện tại lên Cloud".');
+  }
+}
+
+async function manualSyncNow() {
+  await syncFromCloud(false);
+}
+
+async function pushAllLocalToCloud() {
+  if (!supabaseClient || !currentUser) { showToast('Bạn cần đăng nhập Cloud trước.'); return; }
+  showToast('Đang đẩy dữ liệu lên Cloud...');
+
+  for (const card of allCards) {
+    if (card.exampleAudio && card.exampleAudio.data && !card.audioPath) {
+      const uploaded = await uploadMp3ToCloud(card.id, card.exampleAudio);
+      if (uploaded) {
+        card.audioPath = uploaded.audioPath;
+        card.audioName = uploaded.audioName;
+      }
+    }
+    await syncCardUpsert(card);
+  }
+  await syncFromCloud(true);
+  showToast(`Đã đẩy xong ${allCards.length} thẻ lên Cloud!`);
+}
+
+function openCloudModal() {
+  updateCloudUI();
+  document.getElementById('cloud-modal-backdrop').classList.add('open');
+}
+function closeCloudModal() {
+  document.getElementById('cloud-modal-backdrop').classList.remove('open');
+}
+
+/* =========================================================
+   3. KHỞI TẠO & DỮ LIỆU MẪU
+   ========================================================= */
+const SAMPLE_CARDS = [
+  { hanzi: '学习', pinyin: 'xuéxí', pos: 'Động từ', meaning: 'Học tập', exampleZh: '我每天都学习中文。', exampleVi: 'Mỗi ngày tôi đều học tiếng Trung.' },
+  { hanzi: '苹果', pinyin: 'píngguǒ', pos: 'Danh từ', meaning: 'Quả táo', exampleZh: '这个苹果很甜。', exampleVi: 'Quả táo này rất ngọt.' },
+  { hanzi: '高兴', pinyin: 'gāoxìng', pos: 'Tính từ', meaning: 'Vui vẻ, phấn khởi', exampleZh: '认识你我很高兴。', exampleVi: 'Rất vui được làm quen với bạn.' },
+  { hanzi: '工作', pinyin: 'gōngzuò', pos: 'Danh từ / Động từ', meaning: 'Công việc, làm việc', exampleZh: '他在河内工作。', exampleVi: 'Anh ấy làm việc ở Hà Nội.' },
+  { hanzi: '喝茶', pinyin: 'hē chá', pos: 'Động từ', meaning: 'Uống trà', exampleZh: '爷爷喜欢早上喝茶。', exampleVi: 'Ông nội thích uống trà vào buổi sáng.' },
+  { hanzi: '朋友', pinyin: 'péngyou', pos: 'Danh từ', meaning: 'Bạn bè', exampleZh: '她是我最好的朋友。', exampleVi: 'Cô ấy là người bạn tốt nhất của tôi.' }
+];
+
+async function initApp() {
+  await openDatabase();
+  allCards = await dbGetAllCards();
+
+  if (allCards.length === 0) {
+    for (const item of SAMPLE_CARDS) {
+      const card = createCardObject(item);
+      await dbPutCard(card);
+    }
+    allCards = await dbGetAllCards();
+  }
+
+  setupNavigation();
+  setupDropzone();
+  refreshAllViews();
+  await initSupabase();
+
+  // Tự đồng bộ khi quay lại tab trình duyệt (sau tối thiểu 10 giây)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && currentUser && Date.now() - lastSyncTime > 10000) {
+      syncFromCloud(true);
+    }
+  });
+}
+
+function refreshAllViews() {
+  allCards.sort((a, b) => b.createdAt - a.createdAt);
+  updateStats();
+  renderManageTable();
+  if (!studySession.active) {
+    renderStudyIdle();
+  }
+}
+
+/* =========================================================
+   4. CHỌN TỪ LOẠI & PHÁT FILE MP3 VÍ DỤ
+   ========================================================= */
+function toggleCustomPos(prefix) {
+  const select = document.getElementById(prefix + '-pos-select');
+  const customInput = document.getElementById(prefix + '-pos-custom');
+  if (select.value === '__custom__') {
+    customInput.style.display = 'block';
+    customInput.focus();
+  } else {
+    customInput.style.display = 'none';
+    customInput.value = '';
+  }
+}
+
+function getSelectedPos(prefix) {
+  const select = document.getElementById(prefix + '-pos-select');
+  const customInput = document.getElementById(prefix + '-pos-custom');
+  return select.value === '__custom__' ? customInput.value.trim() : select.value.trim();
+}
+
+function setPosSelection(prefix, posValue) {
+  const select = document.getElementById(prefix + '-pos-select');
+  const customInput = document.getElementById(prefix + '-pos-custom');
+  const val = (posValue || '').trim();
+  const options = Array.from(select.options).map(o => o.value);
+
+  if (!val) {
+    select.value = '';
+    customInput.style.display = 'none';
+    customInput.value = '';
+  } else if (options.includes(val) && val !== '__custom__') {
+    select.value = val;
+    customInput.style.display = 'none';
+    customInput.value = '';
+  } else {
+    select.value = '__custom__';
+    customInput.style.display = 'block';
+    customInput.value = val;
+  }
+}
+
+function hasCardAudio(card) {
+  return !!(card.audioPath || (card.exampleAudio && card.exampleAudio.data));
+}
+
+function stopExampleAudio() {
+  if (currentAudioPlayer) {
+    currentAudioPlayer.pause();
+    currentAudioPlayer = null;
+  }
+}
+
+function playExampleAudio(cardId) {
+  const card = allCards.find(c => c.id === cardId);
+  if (!card || !hasCardAudio(card)) {
+    showToast('Thẻ này chưa có file MP3 ví dụ.');
+    return;
+  }
+  stopExampleAudio();
+
+  if (card.exampleAudio && card.exampleAudio.data) {
+    const blob = new Blob([card.exampleAudio.data], { type: card.exampleAudio.type || 'audio/mpeg' });
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    currentAudioPlayer = audio;
+    audio.onended = () => URL.revokeObjectURL(url);
+    audio.play().catch(() => showToast('Không thể phát file MP3 này.'));
+  } else if (card.audioPath) {
+    const url = getCloudAudioUrl(card.audioPath);
+    if (!url) { showToast('Chưa kết nối Cloud để phát MP3.'); return; }
+    const audio = new Audio(url);
+    currentAudioPlayer = audio;
+    audio.play().catch(() => showToast('Không thể phát file MP3 từ Cloud.'));
+  }
+}
+
+/* =========================================================
+   5. CÁCH VIẾT TỰ ĐỘNG CHỮ HÁN (HANZI WRITER) CHO CẢ 2 MẶT THẺ
+   ========================================================= */
+let strokeAnimToken = 0;
+let strokeWriters = [];
+let strokeLoopTimer = null;
+
+function stopStrokeAnimations() {
+  strokeAnimToken += 1;
+  if (strokeLoopTimer) { clearTimeout(strokeLoopTimer); strokeLoopTimer = null; }
+  strokeWriters = [];
+}
+
+function renderStrokeBoxesHTML(hanzi) {
+  const chars = Array.from(hanzi || '').filter(ch => /[\u4e00-\u9fff]/.test(ch));
+  if (!chars.length) return '';
+
+  return `
+    <div class="stroke-section">
+      <div class="stroke-header">
+        <span><b>✍️ Cách viết tự động</b> (bấm vào từng ô để viết lại chữ đó)</span>
+        <button type="button" class="btn btn-sm btn-outline" onclick="replayAllStrokes()">↻ Viết lại toàn bộ</button>
+      </div>
+      <div class="stroke-grid-row">
+        ${chars.map((ch, idx) => `
+          <div class="tianzige-box" id="stroke-box-${idx}" title="Bấm để xem lại cách viết chữ ${escapeAttr(ch)}"></div>
+        `).join('')}
+      </div>
+    </div>`;
+}
+
+function initAndPlayStrokes(hanzi) {
+  stopStrokeAnimations();
+  const chars = Array.from(hanzi || '').filter(ch => /[\u4e00-\u9fff]/.test(ch));
+  if (!chars.length) return;
+
+  const myToken = strokeAnimToken;
+
+  if (typeof HanziWriter === 'undefined') {
+    chars.forEach((ch, idx) => {
+      const box = document.getElementById(`stroke-box-${idx}`);
+      if (box) box.innerHTML = `<span class="hanzi-font" style="font-size:3.2rem;color:#1f2937;">${escapeHtml(ch)}</span>`;
+    });
+    return;
+  }
+
+  strokeWriters = chars.map((ch, idx) => {
+    const boxId = `stroke-box-${idx}`;
+    const boxEl = document.getElementById(boxId);
+    if (!boxEl) return null;
+    boxEl.innerHTML = '';
+
+    const writer = HanziWriter.create(boxId, ch, {
+      width: 92,
+      height: 92,
+      padding: 6,
+      showOutline: true,
+      outlineColor: '#e2e8f0',
+      strokeColor: '#1f2937',
+      radicalColor: '#b91c1c',
+      strokeAnimationSpeed: 1.25,
+      delayBetweenStrokes: 140,
+      onLoadCharDataError: () => {
+        if (boxEl) boxEl.innerHTML = `<span class="hanzi-font" style="font-size:3.2rem;color:#1f2937;">${escapeHtml(ch)}</span>`;
+      }
+    });
+
+    boxEl.onclick = () => {
+      if (myToken !== strokeAnimToken) return;
+      document.querySelectorAll('.tianzige-box').forEach(b => b.classList.remove('active-writing'));
+      boxEl.classList.add('active-writing');
+      writer.animateCharacter({ onComplete: () => boxEl.classList.remove('active-writing') });
+    };
+
+    return { writer, boxEl };
+  }).filter(Boolean);
+
+  runSequentialStrokeAnimation(myToken);
+}
+
+function runSequentialStrokeAnimation(myToken) {
+  if (myToken !== strokeAnimToken || !strokeWriters.length) return;
+  let index = 0;
+
+  function step() {
+    if (myToken !== strokeAnimToken) return;
+    if (index >= strokeWriters.length) {
+      const autoLoopEl = document.getElementById('auto-loop-stroke');
+      if (autoLoopEl && autoLoopEl.checked) {
+        strokeLoopTimer = setTimeout(() => {
+          if (myToken === strokeAnimToken) runSequentialStrokeAnimation(myToken);
+        }, 1200);
+      }
+      return;
+    }
+
+    const item = strokeWriters[index];
+    document.querySelectorAll('.tianzige-box').forEach(b => b.classList.remove('active-writing'));
+    item.boxEl.classList.add('active-writing');
+
+    item.writer.animateCharacter({
+      onComplete: () => {
+        if (myToken !== strokeAnimToken) return;
+        item.boxEl.classList.remove('active-writing');
+        index += 1;
+        step();
+      }
+    });
+  }
+  step();
+}
+
+function replayAllStrokes() {
+  if (!studySession.currentCard) return;
+  initAndPlayStrokes(studySession.currentCard.hanzi);
+}
+
+/* =========================================================
+   6. THUẬT TOÁN GHI NHỚ ANKI (SM-2)
+   ========================================================= */
+const LEARNING_STEPS_MIN = [1, 10];
+const GRADUATING_INTERVAL_DAYS = 1;
+const EASY_INTERVAL_DAYS = 4;
+
+function cloneCardState(c) {
+  return {
+    status: c.status,
+    stepIndex: c.stepIndex || 0,
+    interval: c.interval || 0,
+    ease: c.ease || 2.5,
+    reps: c.reps || 0,
+    lapses: c.lapses || 0,
+    due: c.due || Date.now()
+  };
+}
+
+function computeNextAnkiState(card, rating) {
+  const s = cloneCardState(card);
+  const now = Date.now();
+  const MIN = 60 * 1000;
+  const DAY = 24 * 60 * 60 * 1000;
+  let label = '';
+
+  if (s.status === 'new' || s.status === 'learning' || s.status === 'relearning') {
+    if (rating === 1) {
+      s.status = s.status === 'new' ? 'learning' : s.status;
+      s.stepIndex = 0;
+      s.due = now + LEARNING_STEPS_MIN[0] * MIN;
+      label = LEARNING_STEPS_MIN[0] + ' phút';
+    } else if (rating === 2) {
+      s.status = s.status === 'new' ? 'learning' : s.status;
+      const mins = s.stepIndex === 0 ? 6 : LEARNING_STEPS_MIN[s.stepIndex];
+      s.due = now + mins * MIN;
+      label = mins + ' phút';
+    } else if (rating === 3) {
+      const wasRelearning = s.status === 'relearning';
+      s.stepIndex += 1;
+      if (s.stepIndex >= LEARNING_STEPS_MIN.length) {
+        s.status = 'review';
+        s.interval = wasRelearning && s.interval > 1 ? Math.max(1, Math.round(s.interval * 0.5)) : GRADUATING_INTERVAL_DAYS;
+        s.reps += 1;
+        s.due = now + s.interval * DAY;
+        label = formatDays(s.interval);
+      } else {
+        s.status = s.status === 'new' ? 'learning' : s.status;
+        const mins = LEARNING_STEPS_MIN[s.stepIndex];
+        s.due = now + mins * MIN;
+        label = mins + ' phút';
+      }
+    } else if (rating === 4) {
+      s.status = 'review';
+      s.interval = EASY_INTERVAL_DAYS;
+      s.reps += 1;
+      s.due = now + s.interval * DAY;
+      label = formatDays(s.interval);
+    }
+  } else {
+    if (rating === 1) {
+      s.lapses += 1;
+      s.status = 'relearning';
+      s.stepIndex = 0;
+      s.ease = Math.max(1.3, +(s.ease - 0.2).toFixed(2));
+      s.interval = Math.max(1, Math.round(s.interval * 0.5));
+      s.due = now + LEARNING_STEPS_MIN[0] * MIN;
+      label = LEARNING_STEPS_MIN[0] + ' phút';
+    } else if (rating === 2) {
+      s.ease = Math.max(1.3, +(s.ease - 0.15).toFixed(2));
+      s.interval = Math.max(s.interval + 1, Math.round(s.interval * 1.2));
+      s.reps += 1;
+      s.due = now + s.interval * DAY;
+      label = formatDays(s.interval);
+    } else if (rating === 3) {
+      s.interval = Math.max(s.interval + 1, Math.round(s.interval * s.ease));
+      s.reps += 1;
+      s.due = now + s.interval * DAY;
+      label = formatDays(s.interval);
+    } else if (rating === 4) {
+      s.ease = +(s.ease + 0.15).toFixed(2);
+      s.interval = Math.max(s.interval + 2, Math.round(s.interval * s.ease * 1.3));
+      s.reps += 1;
+      s.due = now + s.interval * DAY;
+      label = formatDays(s.interval);
+    }
+  }
+
+  return { nextState: s, label };
+}
+
+function formatDays(days) {
+  if (days < 30) return days + ' ngày';
+  if (days < 365) return (days / 30).toFixed(1).replace('.0', '') + ' tháng';
+  return (days / 365).toFixed(1).replace('.0', '') + ' năm';
+}
+
+/* =========================================================
+   7. PHIÊN ÔN TẬP FLASHCARD ANKI
+   ========================================================= */
+let studySession = { active: false, freeMode: false, queue: [], currentCard: null, flipped: false, completedCount: 0 };
+
+function updateStats() {
+  const now = Date.now();
+  document.getElementById('stat-due').textContent = allCards.filter(c => c.status !== 'new' && c.due <= now).length;
+  document.getElementById('stat-new').textContent = allCards.filter(c => c.status === 'new').length;
+  document.getElementById('stat-mastered').textContent = allCards.filter(c => c.status === 'review' && c.interval >= 7).length;
+  document.getElementById('stat-total').textContent = allCards.length;
+}
+
+function renderStudyIdle() {
+  stopStrokeAnimations();
+  const now = Date.now();
+  const dueOrNew = allCards.filter(c => c.status === 'new' || c.due <= now);
+  const area = document.getElementById('study-area');
+
+  if (allCards.length === 0) {
+    area.innerHTML = `<div class="study-card"><h3>Kho từ vựng đang trống</h3><p class="muted">Hãy vào mục "Thêm từ & Excel" để thêm từ mới.</p></div>`;
+    return;
+  }
+
+  if (dueOrNew.length === 0) {
+    area.innerHTML = `
+      <div class="study-card">
+        <div style="font-size:3rem;">🎉</div>
+        <h3>Tuyệt vời! Bạn đã hoàn thành toàn bộ thẻ đến hạn hôm nay.</h3>
+        <p class="muted">Bạn có thể bấm <b>"Ôn tự do tất cả"</b> nếu muốn ôn lại ngay hoặc chuyển sang mục <b>Kiểm tra</b>.</p>
+      </div>`;
+  } else {
+    area.innerHTML = `
+      <div class="study-card">
+        <div style="font-size:2.6rem;">📚</div>
+        <h3>Bạn có ${dueOrNew.length} thẻ sẵn sàng ôn tập hôm nay</h3>
+        <p class="muted">Bấm nút <b>"Bắt đầu ôn tập"</b> ở trên để bắt đầu phiên học Anki.</p>
+        <div style="margin-top:12px;">
+          <button class="btn btn-primary" onclick="startStudySession(false)">Bắt đầu ngay (${dueOrNew.length} thẻ)</button>
+        </div>
+      </div>`;
+  }
+}
+
+function startStudySession(freeMode = false) {
+  const now = Date.now();
+  let queue = [];
+  if (freeMode) {
+    queue = [...allCards].sort(() => Math.random() - 0.5);
+  } else {
+    const dueLearning = allCards.filter(c => c.status !== 'new' && c.due <= now).sort((a, b) => a.due - b.due);
+    const news = allCards.filter(c => c.status === 'new');
+    queue = [...dueLearning, ...news];
+  }
+
+  if (queue.length === 0) {
+    showToast('Không có thẻ nào đến hạn ôn tập!');
+    renderStudyIdle();
+    return;
+  }
+
+  studySession = { active: true, freeMode, queue, currentCard: queue[0], flipped: false, completedCount: 0 };
+  renderStudyCard();
+}
+
+function renderStudyCard() {
+  stopStrokeAnimations();
+  stopExampleAudio();
+
+  const area = document.getElementById('study-area');
+  const card = studySession.currentCard;
+  if (!card) {
+    studySession.active = false;
+    updateStats();
+    area.innerHTML = `
+      <div class="study-card">
+        <div style="font-size:3rem;">🏆</div>
+        <h3>Hoàn thành phiên ôn tập!</h3>
+        <p class="muted">Bạn đã hoàn tất ${studySession.completedCount} lượt đánh giá thẻ.</p>
+        <div style="margin-top:14px;">
+          <button class="btn btn-primary" onclick="startStudySession(false)">Kiểm tra thẻ đến hạn tiếp theo</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const statusBadge =
+    card.status === 'new' ? '<span class="badge badge-new">Thẻ mới</span>' :
+    card.status === 'review' ? `<span class="badge badge-review">Ôn tập (${card.interval} ngày)</span>` :
+    '<span class="badge badge-learning">Đang học</span>';
+
+  const strokeHTML = renderStrokeBoxesHTML(card.hanzi);
+
+  if (!studySession.flipped) {
+    area.innerHTML = `
+      <div class="study-card">
+        <div class="study-meta-top">
+          <div>${statusBadge}</div>
+          <div>Còn lại: <b>${studySession.queue.length}</b> thẻ</div>
+        </div>
+        <div class="flash-hanzi hanzi-font">${escapeHtml(card.hanzi)}</div>
+        ${strokeHTML}
+        <div style="margin-top: 18px;">
+          <button class="btn btn-primary" style="min-width:210px;" onclick="flipStudyCard()">Hiện đáp án (Space)</button>
+        </div>
+      </div>`;
+    initAndPlayStrokes(card.hanzi);
+  } else {
+    const p1 = computeNextAnkiState(card, 1).label;
+    const p2 = computeNextAnkiState(card, 2).label;
+    const p3 = computeNextAnkiState(card, 3).label;
+    const p4 = computeNextAnkiState(card, 4).label;
+    const hasMp3 = hasCardAudio(card);
+
+    area.innerHTML = `
+      <div class="study-card">
+        <div class="study-meta-top">
+          <div class="flex-gap">
+            ${statusBadge}
+            ${card.pos ? `<span class="badge badge-pos">${escapeHtml(card.pos)}</span>` : ''}
+          </div>
+          <button class="btn btn-sm btn-outline" onclick="openEditModal('${card.id}')">✏️ Sửa thẻ</button>
+        </div>
+
+        <div class="flash-hanzi hanzi-font" style="font-size:3.6rem;">${escapeHtml(card.hanzi)}</div>
+        <div class="flash-pinyin">${escapeHtml(card.pinyin)}</div>
+        <div class="flash-meaning">${escapeHtml(card.meaning)}</div>
+
+        ${strokeHTML}
+
+        ${(card.exampleZh || card.exampleVi || hasMp3) ? `
+          <div class="example-box">
+            <div class="flex-between" style="margin-bottom:6px;">
+              <span class="muted" style="font-weight:700;">Ví dụ minh họa</span>
+              ${hasMp3 ? `
+                <button class="audio-pill" onclick="playExampleAudio('${card.id}')">
+                  🎵 Nghe MP3 ví dụ
+                </button>` : '<span class="muted" style="font-size:0.8rem;">(Chưa gắn MP3)</span>'}
+            </div>
+            ${card.exampleZh ? `<div class="example-zh hanzi-font">${escapeHtml(card.exampleZh)}</div>` : ''}
+            ${card.exampleVi ? `<div class="example-vi">${escapeHtml(card.exampleVi)}</div>` : ''}
+          </div>
+        ` : ''}
+
+        <div class="anki-buttons">
+          <button class="anki-btn anki-again" onclick="rateStudyCard(1)"><span>1. Lại</span><small>${p1}</small></button>
+          <button class="anki-btn anki-hard" onclick="rateStudyCard(2)"><span>2. Khó</span><small>${p2}</small></button>
+          <button class="anki-btn anki-good" onclick="rateStudyCard(3)"><span>3. Tốt</span><small>${p3}</small></button>
+          <button class="anki-btn anki-easy" onclick="rateStudyCard(4)"><span>4. Dễ</span><small>${p4}</small></button>
+        </div>
+      </div>`;
+    initAndPlayStrokes(card.hanzi);
+  }
+}
+
+function flipStudyCard() {
+  if (!studySession.active || !studySession.currentCard) return;
+  studySession.flipped = true;
+  renderStudyCard();
+}
+
+async function rateStudyCard(rating) {
+  const card = studySession.currentCard;
+  if (!card) return;
+
+  if (!studySession.freeMode) {
+    const { nextState } = computeNextAnkiState(card, rating);
+    Object.assign(card, nextState);
+    await syncCardUpsert(card);
+  }
+
+  studySession.completedCount += 1;
+  studySession.queue.shift();
+
+  if (!studySession.freeMode && (rating === 1 || card.status === 'learning' || card.status === 'relearning')) {
+    if (card.due - Date.now() < 15 * 60 * 1000) {
+      studySession.queue.push(card);
+    }
+  }
+
+  studySession.currentCard = studySession.queue[0] || null;
+  studySession.flipped = false;
+  updateStats();
+  renderStudyCard();
+}
+
+/* =========================================================
+   8. KIỂM TRA 3 DẠNG ĐỀ
+   ========================================================= */
+let quizState = { active: false, questions: [], index: 0, score: 0, totalItems: 0, wrongLogs: [] };
+
+function getQuizPool() {
+  const scope = document.getElementById('quiz-scope').value;
+  const now = Date.now();
+  if (scope === 'due') {
+    const list = allCards.filter(c => c.status === 'new' || c.due <= now);
+    return list.length > 0 ? list : allCards;
+  }
+  if (scope === 'recent') return [...allCards].sort((a, b) => b.createdAt - a.createdAt).slice(0, 20);
+  return [...allCards];
+}
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function startQuiz() {
+  const pool = getQuizPool();
+  const type = document.getElementById('quiz-type').value;
+  const count = parseInt(document.getElementById('quiz-count').value, 10);
+
+  if (pool.length < 2) { showToast('Cần ít nhất 2 thẻ từ vựng!'); return; }
+  if ((type === 'mc' || type === 'mixed') && pool.length < 4) {
+    showToast('Cần ít nhất 4 thẻ từ vựng để tạo đủ 4 đáp án A, B, C, D!');
+    return;
+  }
+
+  const questions = [];
+  const shuffledPool = shuffle(pool);
+
+  for (let i = 0; i < count; i++) {
+    let qType = type === 'mixed' ? ['mc', 'tf', 'match'][i % 3] : type;
+    const target = shuffledPool[i % shuffledPool.length];
+
+    if (qType === 'mc') {
+      const askHanziToMeaning = Math.random() > 0.35;
+      const distractors = shuffle(pool.filter(c => c.id !== target.id)).slice(0, 3);
+      const options = shuffle([target, ...distractors]).map(opt => ({
+        id: opt.id, hanzi: opt.hanzi, pinyin: opt.pinyin, meaning: opt.meaning
+      }));
+      questions.push({ type: 'mc', target, askHanziToMeaning, options, correctId: target.id, answered: false });
+    } else if (qType === 'tf') {
+      const isTrue = Math.random() >= 0.5;
+      let shownMeaning = target.meaning;
+      if (!isTrue) {
+        const fake = shuffle(pool.filter(c => c.id !== target.id && c.meaning !== target.meaning))[0];
+        if (fake) shownMeaning = fake.meaning;
+      }
+      questions.push({ type: 'tf', target, shownMeaning, isTrue: shownMeaning === target.meaning, answered: false });
+    } else if (qType === 'match') {
+      const pairs = shuffle(pool).slice(0, Math.min(5, pool.length));
+      questions.push({
+        type: 'match',
+        pairs,
+        leftItems: shuffle(pairs.map(p => ({ id: p.id, text: p.hanzi, sub: p.pinyin }))),
+        rightItems: shuffle(pairs.map(p => ({ id: p.id, text: p.meaning }))),
+        selectedLeft: null, selectedRight: null, matchedIds: [], mistakes: 0
+      });
+    }
+  }
+
+  quizState = { active: true, questions, index: 0, score: 0, totalItems: questions.length, wrongLogs: [] };
+  renderCurrentQuizQuestion();
+}
+
+function renderCurrentQuizQuestion() {
+  const area = document.getElementById('quiz-area');
+  if (quizState.index >= quizState.questions.length) { renderQuizSummary(); return; }
+
+  const q = quizState.questions[quizState.index];
+  const progress = `Câu ${quizState.index + 1} / ${quizState.questions.length}`;
+
+  if (q.type === 'mc') {
+    const letters = ['A', 'B', 'C', 'D'];
+    area.innerHTML = `
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <span class="badge badge-new">Dạng 1: Nhiều lựa chọn</span>
+          <span class="muted"><b>${progress}</b> | Điểm: ${quizState.score}</span>
+        </div>
+        <h3 style="font-size:1.2rem;margin-bottom:10px;">
+          ${q.askHanziToMeaning
+            ? `Chọn nghĩa đúng nhất cho từ: <span class="hanzi-font" style="font-size:2.1rem;color:var(--primary);margin:0 6px;">${escapeHtml(q.target.hanzi)}</span> <span class="muted">(${escapeHtml(q.target.pinyin)})</span>`
+            : `Chọn chữ Hán đúng cho nghĩa: <span style="color:var(--primary);">"${escapeHtml(q.target.meaning)}"</span>`}
+        </h3>
+        <div class="quiz-options">
+          ${q.options.map((opt, idx) => `
+            <button class="quiz-opt-btn" id="mc-opt-${opt.id}" onclick="answerMC('${opt.id}')">
+              <span class="opt-letter">${letters[idx]}</span>
+              ${q.askHanziToMeaning
+                ? `<span>${escapeHtml(opt.meaning)}</span>`
+                : `<span><span class="hanzi-font" style="font-size:1.45rem;">${escapeHtml(opt.hanzi)}</span> <span class="muted">(${escapeHtml(opt.pinyin)})</span></span>`}
+            </button>`).join('')}
+        </div>
+        <div id="quiz-feedback" style="margin-top:16px;"></div>
+      </div>`;
+  } else if (q.type === 'tf') {
+    area.innerHTML = `
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <span class="badge badge-learning">Dạng 2: Đúng – Sai</span>
+          <span class="muted"><b>${progress}</b> | Điểm: ${quizState.score}</span>
+        </div>
+        <div style="background:#f9fafb;padding:20px;border-radius:10px;border:1px solid var(--border);margin:12px 0;">
+          <div class="muted" style="margin-bottom:6px;">Nhận định sau Đúng hay Sai?</div>
+          <div style="font-size:1.25rem;font-weight:700;">
+            Từ <span class="hanzi-font" style="color:var(--primary);font-size:1.9rem;">${escapeHtml(q.target.hanzi)}</span> (${escapeHtml(q.target.pinyin)})
+            ${q.target.pos ? `<span class="badge badge-pos">${escapeHtml(q.target.pos)}</span>` : ''}
+            có nghĩa tiếng Việt là: <span style="color:var(--info);">"${escapeHtml(q.shownMeaning)}"</span>
+          </div>
+        </div>
+        <div class="quiz-options">
+          <button class="quiz-opt-btn" id="tf-true" onclick="answerTF(true)"><span class="opt-letter">✓</span><span><b>ĐÚNG</b> (Khớp nghĩa)</span></button>
+          <button class="quiz-opt-btn" id="tf-false" onclick="answerTF(false)"><span class="opt-letter">✗</span><span><b>SAI</b> (Không đúng nghĩa)</span></button>
+        </div>
+        <div id="quiz-feedback" style="margin-top:16px;"></div>
+      </div>`;
+  } else if (q.type === 'match') {
+    area.innerHTML = `
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <span class="badge badge-review">Dạng 3: Ghép đôi (Nối 2 cột)</span>
+          <span class="muted"><b>${progress}</b> | Điểm: ${quizState.score}</span>
+        </div>
+        <div class="muted">Chọn 1 ô ở cột trái (Chữ Hán) rồi chọn ô tương ứng ở cột phải (Nghĩa tiếng Việt).</div>
+        <div class="match-container">
+          <div class="match-col">
+            ${q.leftItems.map(item => `
+              <div class="match-item ${q.matchedIds.includes(item.id) ? 'matched' : ''} ${q.selectedLeft === item.id ? 'selected' : ''}"
+                   id="match-left-${item.id}" onclick="selectMatchItem('left', '${item.id}')">
+                <div><span class="hanzi-font" style="font-size:1.55rem;">${escapeHtml(item.text)}</span> <span class="muted">(${escapeHtml(item.sub)})</span></div>
+              </div>`).join('')}
+          </div>
+          <div class="match-col">
+            ${q.rightItems.map(item => `
+              <div class="match-item ${q.matchedIds.includes(item.id) ? 'matched' : ''} ${q.selectedRight === item.id ? 'selected' : ''}"
+                   id="match-right-${item.id}" onclick="selectMatchItem('right', '${item.id}')">
+                <span>${escapeHtml(item.text)}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div id="quiz-feedback" style="margin-top:16px;"></div>
+      </div>`;
+  }
+}
+
+function answerMC(chosenId) {
+  const q = quizState.questions[quizState.index];
+  if (q.answered) return;
+  q.answered = true;
+  const isCorrect = chosenId === q.correctId;
+  document.querySelectorAll('.quiz-opt-btn').forEach(btn => btn.disabled = true);
+  document.getElementById('mc-opt-' + q.correctId).classList.add('correct');
+  if (isCorrect) quizState.score += 1;
+  else {
+    document.getElementById('mc-opt-' + chosenId).classList.add('wrong');
+    quizState.wrongLogs.push({ hanzi: q.target.hanzi, pinyin: q.target.pinyin, meaning: q.target.meaning });
+  }
+  document.getElementById('quiz-feedback').innerHTML = `
+    <div class="flex-between" style="padding:12px;border-radius:8px;background:${isCorrect ? 'var(--success-bg)' : 'var(--danger-bg)'};">
+      <div><b>${isCorrect ? '✅ Chính xác!' : '❌ Chưa đúng!'}</b> Đáp án: <b class="hanzi-font" style="font-size:1.25rem;">${escapeHtml(q.target.hanzi)}</b> (${escapeHtml(q.target.pinyin)}) = ${escapeHtml(q.target.meaning)}</div>
+      <button class="btn btn-primary btn-sm" onclick="nextQuizQuestion()">Câu tiếp theo →</button>
+    </div>`;
+}
+
+function answerTF(userSaidTrue) {
+  const q = quizState.questions[quizState.index];
+  if (q.answered) return;
+  q.answered = true;
+  const isCorrect = userSaidTrue === q.isTrue;
+  document.getElementById('tf-true').disabled = true;
+  document.getElementById('tf-false').disabled = true;
+  document.getElementById(q.isTrue ? 'tf-true' : 'tf-false').classList.add('correct');
+  if (isCorrect) quizState.score += 1;
+  else {
+    document.getElementById(userSaidTrue ? 'tf-true' : 'tf-false').classList.add('wrong');
+    quizState.wrongLogs.push({ hanzi: q.target.hanzi, pinyin: q.target.pinyin, meaning: q.target.meaning });
+  }
+  document.getElementById('quiz-feedback').innerHTML = `
+    <div class="flex-between" style="padding:12px;border-radius:8px;background:${isCorrect ? 'var(--success-bg)' : 'var(--danger-bg)'};">
+      <div><b>${isCorrect ? '✅ Chính xác!' : '❌ Chưa đúng!'}</b> Nghĩa đúng của <b class="hanzi-font" style="font-size:1.25rem;">${escapeHtml(q.target.hanzi)}</b> (${escapeHtml(q.target.pinyin)}) là: <b>${escapeHtml(q.target.meaning)}</b></div>
+      <button class="btn btn-primary btn-sm" onclick="nextQuizQuestion()">Câu tiếp theo →</button>
+    </div>`;
+}
+
+function selectMatchItem(side, id) {
+  const q = quizState.questions[quizState.index];
+  if (q.matchedIds.includes(id)) return;
+  if (side === 'left') q.selectedLeft = q.selectedLeft === id ? null : id;
+  else q.selectedRight = q.selectedRight === id ? null : id;
+
+  if (q.selectedLeft && q.selectedRight) {
+    if (q.selectedLeft === q.selectedRight) {
+      q.matchedIds.push(q.selectedLeft);
+      q.selectedLeft = null; q.selectedRight = null;
+      renderCurrentQuizQuestion();
+      if (q.matchedIds.length === q.pairs.length) {
+        quizState.score += (q.mistakes === 0 ? 1 : 0.5);
+        document.getElementById('quiz-feedback').innerHTML = `
+          <div class="flex-between" style="padding:12px;border-radius:8px;background:var(--success-bg);">
+            <div><b>🎉 Hoàn thành ghép đôi!</b> (Số lần ghép nhầm: ${q.mistakes})</div>
+            <button class="btn btn-primary btn-sm" onclick="nextQuizQuestion()">Tiếp tục →</button>
+          </div>`;
+      }
+    } else {
+      q.mistakes += 1;
+      document.getElementById('match-left-' + q.selectedLeft).classList.add('error-shake');
+      document.getElementById('match-right-' + q.selectedRight).classList.add('error-shake');
+      q.selectedLeft = null; q.selectedRight = null;
+      setTimeout(() => renderCurrentQuizQuestion(), 380);
+    }
+  } else {
+    renderCurrentQuizQuestion();
+  }
+}
+
+function nextQuizQuestion() { quizState.index += 1; renderCurrentQuizQuestion(); }
+
+function renderQuizSummary() {
+  const pct = Math.round((quizState.score / quizState.totalItems) * 100);
+  const seen = new Set();
+  const uniqueWrong = quizState.wrongLogs.filter(i => (seen.has(i.hanzi) ? false : (seen.add(i.hanzi), true)));
+  document.getElementById('quiz-area').innerHTML = `
+    <div class="card" style="text-align:center;">
+      <div style="font-size:3rem;">${pct >= 80 ? '🏆' : pct >= 50 ? '👍' : '💪'}</div>
+      <h2>Kết quả kiểm tra: ${quizState.score} / ${quizState.totalItems} (${pct}%)</h2>
+      ${uniqueWrong.length > 0 ? `
+        <div style="text-align:left;max-width:560px;margin:16px auto;background:#fef2f2;padding:14px 18px;border-radius:10px;">
+          <b>Các từ cần chú ý ôn lại:</b>
+          <ul style="margin:8px 0 0;padding-left:20px;">
+            ${uniqueWrong.map(w => `<li><span class="hanzi-font" style="font-size:1.25rem;">${escapeHtml(w.hanzi)}</span> (${escapeHtml(w.pinyin)}) → ${escapeHtml(w.meaning)}</li>`).join('')}
+          </ul>
+        </div>` : '<p class="muted">Xuất sắc! Bạn không sai từ nào.</p>'}
+      <button class="btn btn-primary" onclick="startQuiz()">Làm đề mới</button>
+    </div>`;
+}
+
+/* =========================================================
+   9. NHẬP EXCEL & THÊM THỦ CÔNG
+   ========================================================= */
+let pendingExcelCards = [];
+
+function setupDropzone() {
+  const dz = document.getElementById('excel-dropzone');
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', (e) => {
+    e.preventDefault(); dz.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) processExcelFile(e.dataTransfer.files[0]);
+  });
+}
+
+function downloadExcelTemplate() {
+  if (typeof XLSX === 'undefined') { showToast('Chưa tải được thư viện Excel.'); return; }
+  const rows = [
+    ['Chữ Hán', 'Pinyin', 'Từ loại', 'Nghĩa tiếng Việt', 'Ví dụ tiếng Trung', 'Nghĩa ví dụ'],
+    ['电脑', 'diànnǎo', 'Danh từ', 'Máy tính', '我用电脑工作。', 'Tôi dùng máy tính để làm việc.'],
+    ['喜欢', 'xǐhuan', 'Động từ', 'Thích', '我喜欢喝咖啡。', 'Tôi thích uống cà phê.'],
+    ['漂亮', 'piàoliang', 'Tính từ', 'Xinh đẹp', '这件衣服很漂亮。', 'Bộ quần áo này rất đẹp.']
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 24 }, { wch: 30 }, { wch: 34 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'TuVungTiengTrung');
+  XLSX.writeFile(wb, 'Mau_Nhap_Tu_Vung_Tieng_Trung.xlsx');
+}
+
+function handleExcelFile(event) {
+  const file = event.target.files[0];
+  if (file) processExcelFile(file);
+  event.target.value = '';
+}
+
+function normalizeHeader(h) {
+  return String(h || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+async function processExcelFile(file) {
+  if (typeof XLSX === 'undefined') { showToast('Không tìm thấy thư viện đọc Excel.'); return; }
+  try {
+    const data = await file.arrayBuffer();
+    const workbook = XLSX.read(data, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: '' });
+    if (!rows.length) { showToast('File Excel không có dữ liệu!'); return; }
+
+    pendingExcelCards = rows.map(row => {
+      const mapped = {};
+      for (const key of Object.keys(row)) {
+        const nk = normalizeHeader(key);
+        const val = String(row[key] || '').trim();
+        if (nk.includes('han') || nk === 'tu' || nk === 'word' || nk === 'chinese') mapped.hanzi = val;
+        else if (nk.includes('pinyin') || nk.includes('phien am')) mapped.pinyin = val;
+        else if (nk.includes('loai') || nk === 'pos') mapped.pos = val;
+        else if (nk.includes('vi du') && (nk.includes('nghia') || nk.includes('viet'))) mapped.exampleVi = val;
+        else if (nk.includes('vi du') || nk.includes('example')) mapped.exampleZh = val;
+        else if (nk.includes('nghia') || nk.includes('meaning')) mapped.meaning = val;
+      }
+      return mapped;
+    }).filter(r => r.hanzi && r.meaning);
+
+    if (!pendingExcelCards.length) { showToast('Không đọc được dòng hợp lệ nào.'); return; }
+
+    document.getElementById('excel-preview-title').textContent = `Xem trước ${pendingExcelCards.length} từ vựng từ Excel`;
+    document.getElementById('excel-preview-body').innerHTML = pendingExcelCards.map((c, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td class="hanzi-font" style="font-size:1.3rem;">${escapeHtml(c.hanzi)}</td>
+        <td>${escapeHtml(c.pinyin || '')}</td>
+        <td>${escapeHtml(c.pos || '')}</td>
+        <td>${escapeHtml(c.meaning)}</td>
+        <td class="hanzi-font" style="font-size:1.15rem;">${escapeHtml(c.exampleZh || '')}</td>
+        <td>${escapeHtml(c.exampleVi || '')}</td>
+      </tr>`).join('');
+    document.getElementById('excel-preview-area').style.display = 'block';
+  } catch (err) {
+    console.error(err);
+    showToast('Lỗi đọc file Excel.');
+  }
+}
+
+async function confirmExcelImport() {
+  const skipDup = document.getElementById('skip-duplicate-check').checked;
+  const existingSet = new Set(allCards.map(c => c.hanzi.trim()));
+  let added = 0, skipped = 0;
+
+  for (const item of pendingExcelCards) {
+    if (skipDup && existingSet.has(item.hanzi.trim())) { skipped++; continue; }
+    const card = createCardObject(item);
+    await syncCardUpsert(card);
+    existingSet.add(card.hanzi);
+    added++;
+  }
+
+  allCards = await dbGetAllCards();
+  cancelExcelImport();
+  refreshAllViews();
+  showToast(`Đã nhập ${added} từ mới${skipped ? ` (bỏ qua ${skipped} từ trùng)` : ''}!`);
+}
+
+function cancelExcelImport() {
+  pendingExcelCards = [];
+  document.getElementById('excel-preview-area').style.display = 'none';
+}
+
+async function handleManualAdd(e) {
+  e.preventDefault();
+  const mp3File = document.getElementById('add-ex-mp3').files[0];
+  const newCard = createCardObject({
+    hanzi: document.getElementById('add-hanzi').value,
+    pinyin: document.getElementById('add-pinyin').value,
+    pos: getSelectedPos('add'),
+    meaning: document.getElementById('add-meaning').value,
+    exampleZh: document.getElementById('add-ex-zh').value,
+    exampleVi: document.getElementById('add-ex-vi').value
+  });
+
+  if (mp3File) {
+    if (currentUser && supabaseClient) {
+      const uploaded = await uploadMp3ToCloud(newCard.id, mp3File);
+      if (uploaded) {
+        newCard.audioPath = uploaded.audioPath;
+        newCard.audioName = uploaded.audioName;
+      }
+    } else {
+      newCard.exampleAudio = await fileToAudioPayload(mp3File);
+    }
+  }
+
+  await syncCardUpsert(newCard);
+  allCards = await dbGetAllCards();
+  document.getElementById('add-card-form').reset();
+  setPosSelection('add', '');
+  refreshAllViews();
+  showToast(`Đã lưu thẻ "${newCard.hanzi}"!`);
+}
+
+/* =========================================================
+   10. QUẢN LÝ & SỬA NỘI DUNG THẺ
+   ========================================================= */
+function renderManageTable() {
+  const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
+  const statusFilter = document.getElementById('filter-status').value;
+
+  const filtered = allCards.filter(c => {
+    const matchText =
+      c.hanzi.toLowerCase().includes(query) ||
+      c.pinyin.toLowerCase().includes(query) ||
+      c.meaning.toLowerCase().includes(query) ||
+      (c.exampleZh || '').toLowerCase().includes(query);
+    const matchStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'learning' && (c.status === 'learning' || c.status === 'relearning')) ||
+      c.status === statusFilter;
+    return matchText && matchStatus;
+  });
+
+  const tbody = document.getElementById('manage-table-body');
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">Không tìm thấy thẻ nào phù hợp.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(c => {
+    const hasMp3 = hasCardAudio(c);
+    const mp3Name = c.audioName || (c.exampleAudio && c.exampleAudio.name) || 'MP3';
+    const statusLabel =
+      c.status === 'new' ? '<span class="badge badge-new">Mới</span>' :
+      c.status === 'review' ? `<span class="badge badge-review">Ôn (${c.interval} ngày)</span>` :
+      '<span class="badge badge-learning">Đang học</span>';
+
+    return `
+      <tr>
+        <td><div class="hanzi-font" style="font-size:1.75rem;color:#111827;">${escapeHtml(c.hanzi)}</div></td>
+        <td>
+          <div style="font-weight:600;color:var(--primary);">${escapeHtml(c.pinyin)}</div>
+          ${c.pos ? `<span class="badge badge-pos" style="margin-top:4px;">${escapeHtml(c.pos)}</span>` : ''}
+        </td>
+        <td style="font-weight:600;">${escapeHtml(c.meaning)}</td>
+        <td>
+          ${c.exampleZh ? `<div class="hanzi-font" style="font-size:1.22rem;">${escapeHtml(c.exampleZh)}</div>` : '<span class="muted">Chưa có ví dụ</span>'}
+          ${c.exampleVi ? `<div class="muted">${escapeHtml(c.exampleVi)}</div>` : ''}
+          ${hasMp3 ? `<button class="audio-pill" style="margin-top:6px;" onclick="playExampleAudio('${c.id}')">🎵 ${escapeHtml(mp3Name)}</button>` : ''}
+        </td>
+        <td>
+          ${statusLabel}
+          <div class="muted" style="font-size:0.78rem;margin-top:4px;">Ease: ${c.ease} | Lần: ${c.reps}</div>
+        </td>
+        <td>
+          <div class="flex-gap">
+            <button class="btn btn-sm btn-info" onclick="openEditModal('${c.id}')">✏️ Sửa</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteCard('${c.id}')">🗑 Xóa</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function openEditModal(id) {
+  const card = allCards.find(c => c.id === id);
+  if (!card) return;
+  document.getElementById('edit-id').value = card.id;
+  document.getElementById('edit-hanzi').value = card.hanzi;
+  document.getElementById('edit-pinyin').value = card.pinyin;
+  setPosSelection('edit', card.pos || '');
+  document.getElementById('edit-meaning').value = card.meaning;
+  document.getElementById('edit-ex-zh').value = card.exampleZh || '';
+  document.getElementById('edit-ex-vi').value = card.exampleVi || '';
+  document.getElementById('edit-ex-mp3').value = '';
+  document.getElementById('edit-remove-mp3').checked = false;
+  document.getElementById('edit-reset-srs').checked = false;
+
+  const audioInfo = document.getElementById('edit-current-audio');
+  if (hasCardAudio(card)) {
+    const mp3Name = card.audioName || (card.exampleAudio && card.exampleAudio.name) || 'MP3';
+    audioInfo.innerHTML = `Đang gắn file: <b>${escapeHtml(mp3Name)}</b> <button type="button" class="btn btn-sm btn-outline" onclick="playExampleAudio('${card.id}')">▶ Nghe thử</button>`;
+  } else {
+    audioInfo.textContent = 'Hiện chưa có file MP3 ví dụ.';
+  }
+  document.getElementById('edit-modal-backdrop').classList.add('open');
+}
+
+function closeEditModal() { document.getElementById('edit-modal-backdrop').classList.remove('open'); }
+
+async function saveEditedCard(e) {
+  e.preventDefault();
+  const id = document.getElementById('edit-id').value;
+  const card = allCards.find(c => c.id === id);
+  if (!card) return;
+
+  card.hanzi = document.getElementById('edit-hanzi').value.trim();
+  card.pinyin = document.getElementById('edit-pinyin').value.trim();
+  card.pos = getSelectedPos('edit');
+  card.meaning = document.getElementById('edit-meaning').value.trim();
+  card.exampleZh = document.getElementById('edit-ex-zh').value.trim();
+  card.exampleVi = document.getElementById('edit-ex-vi').value.trim();
+
+  const newMp3 = document.getElementById('edit-ex-mp3').files[0];
+  if (newMp3) {
+    if (currentUser && supabaseClient) {
+      if (card.audioPath) await deleteMp3FromCloud(card.audioPath);
+      const uploaded = await uploadMp3ToCloud(card.id, newMp3);
+      if (uploaded) {
+        card.audioPath = uploaded.audioPath;
+        card.audioName = uploaded.audioName;
+        card.exampleAudio = null;
+      }
+    } else {
+      card.exampleAudio = await fileToAudioPayload(newMp3);
+    }
+  } else if (document.getElementById('edit-remove-mp3').checked) {
+    if (card.audioPath && currentUser && supabaseClient) await deleteMp3FromCloud(card.audioPath);
+    card.audioPath = null;
+    card.audioName = null;
+    card.exampleAudio = null;
+  }
+
+  if (document.getElementById('edit-reset-srs').checked) {
+    card.status = 'new'; card.stepIndex = 0; card.interval = 0; card.ease = 2.5; card.reps = 0; card.lapses = 0; card.due = Date.now();
+  }
+
+  await syncCardUpsert(card);
+  allCards = await dbGetAllCards();
+  closeEditModal();
+  refreshAllViews();
+  if (studySession.active && studySession.currentCard && studySession.currentCard.id === id) {
+    studySession.currentCard = allCards.find(c => c.id === id);
+    renderStudyCard();
+  }
+  showToast('Đã cập nhật nội dung thẻ!');
+}
+
+async function deleteCard(id) {
+  const card = allCards.find(c => c.id === id);
+  if (!card || !confirm(`Bạn có chắc muốn xóa từ "${card.hanzi}" (${card.meaning})?`)) return;
+  await syncCardDelete(card);
+  allCards = await dbGetAllCards();
+  refreshAllViews();
+  showToast('Đã xóa thẻ!');
+}
+
+/* =========================================================
+   11. SAO LƯU & KHÔI PHỤC JSON
+   ========================================================= */
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+function base64ToArrayBuffer(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function exportBackupJSON() {
+  const serializable = allCards.map(c => {
+    const copy = { ...c };
+    if (c.exampleAudio && c.exampleAudio.data) {
+      copy.exampleAudio = { name: c.exampleAudio.name, type: c.exampleAudio.type, base64: arrayBufferToBase64(c.exampleAudio.data) };
+    }
+    return copy;
+  });
+  const blob = new Blob([JSON.stringify(serializable, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `backup_tieng_trung_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function importBackupJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const list = JSON.parse(await file.text());
+    if (!Array.isArray(list)) throw new Error('Invalid');
+    for (const item of list) {
+      if (item.exampleAudio && item.exampleAudio.base64) {
+        item.exampleAudio = { name: item.exampleAudio.name, type: item.exampleAudio.type, data: base64ToArrayBuffer(item.exampleAudio.base64) };
+        if (currentUser && supabaseClient && !item.audioPath) {
+          const uploaded = await uploadMp3ToCloud(item.id, item.exampleAudio);
+          if (uploaded) { item.audioPath = uploaded.audioPath; item.audioName = uploaded.audioName; item.exampleAudio = null; }
+        }
+      }
+      await syncCardUpsert(item);
+    }
+    allCards = await dbGetAllCards();
+    refreshAllViews();
+    showToast(`Đã khôi phục ${list.length} thẻ!`);
+  } catch {
+    showToast('File JSON sao lưu không hợp lệ!');
+  }
+  e.target.value = '';
+}
+
+/* =========================================================
+   12. ĐIỀU HƯỚNG, PHÍM TẮT & TIỆN ÍCH
+   ========================================================= */
+function setupNavigation() {
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopExampleAudio();
+      if (btn.dataset.tab !== 'study') stopStrokeAnimations();
+      else if (studySession.active && studySession.currentCard) {
+        setTimeout(() => initAndPlayStrokes(studySession.currentCard.hanzi), 50);
+      }
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!document.getElementById('tab-study').classList.contains('active')) return;
+    if (document.getElementById('edit-modal-backdrop').classList.contains('open')) return;
+    if (document.getElementById('cloud-modal-backdrop').classList.contains('open')) return;
+    if (!studySession.active || !studySession.currentCard) return;
+
+    if (e.code === 'Space' && !studySession.flipped) {
+      e.preventDefault();
+      flipStudyCard();
+    } else if (studySession.flipped && ['1', '2', '3', '4'].includes(e.key)) {
+      rateStudyCard(parseInt(e.key, 10));
+    }
+  });
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3800);
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function escapeAttr(str) {
+  return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+initApp();
+</script>
+</body>
+</html>
